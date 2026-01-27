@@ -3,7 +3,8 @@ import java.sql.DriverManager;       // 연결을 만드는 클래스
 import java.sql.SQLException;        // SQL 관련 예외
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-
+import java.util.Collections;
+import java.util.List;
 
 
 public class DatabaseManager {
@@ -203,7 +204,47 @@ public class DatabaseManager {
 	    	 		}	
 		            
 					
-		} 
+		}
+	      
+	      /**
+	       * 여러 문서의 크기 정보를 가져옴 (Statistics용)
+	       */
+	      public String getDocumentSizes(List<Integer> ids) throws SQLException {
+	          if (ids == null || ids.isEmpty()) {
+	              return "";
+	          }
+	          
+	          StringBuilder result = new StringBuilder();
+	          
+	          // IN (?, ?, ...) 형식 만들기
+	          String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+	          String sql = "SELECT id, filename, version, file_size FROM documents WHERE id IN (" 
+	                       + placeholders + ") ORDER BY id";
+	          
+	          try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+	              // ? 에 값 바인딩
+	              for (int i = 0; i < ids.size(); i++) {
+	                  pstmt.setInt(i + 1, ids.get(i));
+	              }
+	              
+	              ResultSet rs = pstmt.executeQuery();
+	              
+	              while (rs.next()) {
+	                  int id = rs.getInt("id");
+	                  String filename = rs.getString("filename");
+	                  int version = rs.getInt("version");
+	                  long fileSize = rs.getLong("file_size");
+	                  
+	                  result.append(id).append("|")
+	                        .append(filename).append("|")
+	                        .append(version).append("|")
+	                        .append(fileSize)
+	                        .append("\n");
+	              }
+	          }
+	          
+	          return result.toString();
+	      }
 	    	    
 	    	    
 	    

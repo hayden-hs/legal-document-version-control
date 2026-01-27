@@ -20,6 +20,8 @@ public class SimpleClient extends JFrame {
     private JButton refreshButton;
     private JButton uploadButton;
     private JButton deleteButton;
+    private JButton statisticsButton;
+    private JButton compareButton;
     
     // ===== 생성자 =====
     public SimpleClient() {
@@ -43,10 +45,14 @@ public class SimpleClient extends JFrame {
         refreshButton = new JButton("Refresh");
         uploadButton = new JButton("Upload");
         deleteButton = new JButton("Delete");
-        
+        statisticsButton = new JButton("Statistics");
+        compareButton = new JButton("Compare");
+                
         buttonPanel.add(refreshButton);
         buttonPanel.add(uploadButton);
         buttonPanel.add(deleteButton);
+        buttonPanel.add(statisticsButton);  
+        buttonPanel.add(compareButton); 
         
         this.add(buttonPanel, BorderLayout.SOUTH);
         
@@ -54,7 +60,9 @@ public class SimpleClient extends JFrame {
         refreshButton.addActionListener(e -> refreshDocumentList());  // ← 메서드 이름
         uploadButton.addActionListener(e -> uploadFile());
         deleteButton.addActionListener(e -> deleteDocument());
-
+        statisticsButton.addActionListener(e -> showStatistics());
+        compareButton.addActionListener(e -> compareDocuments());
+        
         // 6. 프레임 설정
         setSize(800, 600);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -244,7 +252,91 @@ public class SimpleClient extends JFrame {
             e.printStackTrace();
             }
         }
-    	
+    private void showStatistics() {
+        int[] selectedRows = documentTable.getSelectedRows();
+        
+        if (selectedRows.length < 2) {
+            JOptionPane.showMessageDialog(this, 
+                "Please select at least 2 documents for statistics!");
+            return;
+        }
+        
+        // 선택된 행들의 ID 추출
+        int[] selectedIds = new int[selectedRows.length];
+        for (int i = 0; i < selectedRows.length; i++) {
+            Object idObj = documentTable.getValueAt(selectedRows[i], 0);
+            selectedIds[i] = Integer.parseInt(idObj.toString());
+        }
+        
+        // StatisticsFrame 열기
+        StatisticsFrame statsFrame = new StatisticsFrame(
+            inputFromServer, outputToServer, selectedIds
+        );
+        statsFrame.setVisible(true);
+    }
+
+    // ========================================
+    // Compare 기능
+    // ========================================
+    private void compareDocuments() {
+        int[] selectedRows = documentTable.getSelectedRows();
+        
+        if (selectedRows.length != 2) {
+            JOptionPane.showMessageDialog(this, 
+                "Please select exactly 2 documents to compare!");
+            return;
+        }
+        
+        try {
+            // 첫 번째 문서
+            int id1 = Integer.parseInt(documentTable.getValueAt(selectedRows[0], 0).toString());
+            String filename1 = documentTable.getValueAt(selectedRows[0], 1).toString();
+            String version1 = documentTable.getValueAt(selectedRows[0], 2).toString();
+            String name1 = filename1 + " v" + version1;
+            
+            // 두 번째 문서
+            int id2 = Integer.parseInt(documentTable.getValueAt(selectedRows[1], 0).toString());
+            String filename2 = documentTable.getValueAt(selectedRows[1], 1).toString();
+            String version2 = documentTable.getValueAt(selectedRows[1], 2).toString();
+            String name2 = filename2 + " v" + version2;
+            
+            // 두 파일 다운로드
+            byte[] file1 = downloadDocument(id1);
+            byte[] file2 = downloadDocument(id2);
+            
+            if (file1 == null || file2 == null) {
+                JOptionPane.showMessageDialog(this, "Failed to download documents!");
+                return;
+            }
+            
+            // CompareFrame 열기
+            CompareFrame compareFrame = new CompareFrame(file1, file2, name1, name2);
+            compareFrame.setVisible(true);
+            
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Failed to compare documents!");
+            ex.printStackTrace();
+        }
+    }
+
+    private byte[] downloadDocument(int id) throws IOException {
+        // 서버에 다운로드 요청
+        outputToServer.writeUTF("DOWNLOAD|" + id);
+        outputToServer.flush();
+        
+        // 파일 크기 받기
+        int fileSize = inputFromServer.readInt();
+        
+        if (fileSize == -1) {
+            return null;  // 에러
+        }
+        
+        // 파일 데이터 받기
+        byte[] fileData = new byte[fileSize];
+        inputFromServer.readFully(fileData);
+        
+        return fileData;
+    }
     
     
     // ===== main =====

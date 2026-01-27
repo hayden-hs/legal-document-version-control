@@ -2,6 +2,8 @@ import java.io.*;
 import java.net.*;
 import java.sql.SQLException;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.*;
 
 public class Server extends JFrame implements Runnable {
@@ -85,7 +87,7 @@ public class Server extends JFrame implements Runnable {
             this.clientNum = clientNum;
         }
         
-        public void run() {  // @Override 제거!
+        public void run() {  
             try {
                 // 스트림 생성
                 DataInputStream inputFromClient = new DataInputStream(
@@ -118,13 +120,17 @@ public class Server extends JFrame implements Runnable {
                     else if (cmd.equals("DELETE")) {
                         handleDelete(parts, outputToClient);
                     }
+                    else if (cmd.equals("STATS")) {
+                        handleStats(parts, outputToClient);
+                    }
+                    else if (cmd.equals("DOWNLOAD")) {
+                        handleDownload(parts, outputToClient);
+                    }            
                     else {
                         outputToClient.writeUTF("ERROR|Unknown command");
                     }
-                    
-                    
+                                        
                 }
-                
             } catch (IOException ex) {
                 ta.append("Client " + clientNum + " disconnected\n");
             }
@@ -179,7 +185,6 @@ public class Server extends JFrame implements Runnable {
             ta.append("  Processing GET command\n");
             
             try {
-
             	int id = Integer.parseInt(parts[1]);
             	byte[] fileData = db.getDocumentContent(id);
             	
@@ -188,15 +193,16 @@ public class Server extends JFrame implements Runnable {
             	   ta.append("  GET: Docment not found\n");
             	  
             	   return ; 
-            	   }
+            	 }
+            	
             	 output.writeInt(fileData.length);
             	 output.write(fileData);
             	 ta.append("    Upload completed\n");
-            }catch (SQLException e) {
+            } catch (SQLException e) {
                 ta.append("  Database error: " + e.getMessage() + "\n");
                 output.writeUTF("ERROR|Database error");
                 
-            }catch (Exception e) {
+            } catch (Exception e) {
                 ta.append("    Upload error: " + e.getMessage() + "\n");
                 output.writeUTF("ERROR|Download failed");
             }
@@ -219,10 +225,73 @@ public class Server extends JFrame implements Runnable {
                     ta.append("  DELETE: Document " + id + " not found\n");
                 }
             	 
-            }catch (SQLException e) {
+            } catch (SQLException e) {
                 ta.append("  Database error: " + e.getMessage() + "\n");
                 output.writeUTF("ERROR|Database error");
                 
+            }
+        } 
+        
+        
+     // STATS 명령어 (Statistics 기능)
+        private void handleStats(String[] parts, DataOutputStream output) throws IOException {
+            ta.append("  Processing STATS command\n");
+            
+            try {
+                if (parts.length < 2) {
+                    output.writeUTF("ERROR|No IDs provided");
+                    return;
+                }
+                
+                String idsString = parts[1];
+                String[] idArray = idsString.split(",");
+                
+                // String[] to List<Integer>
+                List<Integer> ids = new ArrayList<>();
+                for (String s : idArray) {
+                    ids.add(Integer.parseInt(s.trim()));
+                }
+                
+                String statsData = db.getDocumentSizes(ids);
+                
+                output.writeUTF("SUCCESS|" + statsData);
+                ta.append("  STATS: " + ids.size() + " documents sent\n");
+                
+            } catch (SQLException e) {
+                ta.append("  Database error: " + e.getMessage() + "\n");
+                output.writeUTF("ERROR|Database error");
+            } catch (Exception e) {
+                ta.append("  Stats error: " + e.getMessage() + "\n");
+                output.writeUTF("ERROR|Stats failed");
+            }
+        }
+        
+     // DOWNLOAD 명령어 (Compare 기능)
+        private void handleDownload(String[] parts, DataOutputStream output) throws IOException {
+            ta.append("  Processing DOWNLOAD command\n");
+            
+            try {
+                int id = Integer.parseInt(parts[1]);
+                byte[] fileData = db.getDocumentContent(id);
+                
+                if (fileData == null) {
+                    output.writeInt(-1);  // 에러 표시
+                    ta.append("  DOWNLOAD: Document not found\n");
+                    return;
+                }
+                
+                output.writeInt(fileData.length);
+                output.write(fileData);
+                output.flush();
+                
+                ta.append("  DOWNLOAD: " + fileData.length + " bytes sent\n");
+                
+            } catch (SQLException e) {
+                ta.append("  Database error: " + e.getMessage() + "\n");
+                output.writeInt(-1);
+            } catch (Exception e) {
+                ta.append("  Download error: " + e.getMessage() + "\n");
+                output.writeInt(-1);
             }
         }        
     }
