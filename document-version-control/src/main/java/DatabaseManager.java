@@ -135,7 +135,7 @@ public class DatabaseManager {
 					
 		} 
 	      
-	      public void deleteDocument(int id) throws SQLException {
+	      public boolean deleteDocument(int id) throws SQLException {
 	    	    
 	    	 	String sql = "DELETE FROM documents WHERE id = ?";
 	    	  
@@ -148,10 +148,62 @@ public class DatabaseManager {
 	    	 		    System.out.println("Document with ID " + id + " deleted successfully.");
 	    	 		} else {
 	    	 		    System.out.println("Document with ID " + id + " not found.");
-	    	 		}	 			     
+	    	 		}	 
+	    	 		return rowsAffected > 0;
 	 			} 	    	    
 	    	}
+	      
+	      
+	      public String getDocumentListAsString() throws SQLException {
+	    	    StringBuilder result = new StringBuilder();
 	    	    
+	    	    String selectSQL = "SELECT id, filename, version, author, upload_date, file_size FROM documents";
+	    	    
+	    	    try (PreparedStatement pstmt = connection.prepareStatement(selectSQL)) {
+	    	        ResultSet rs = pstmt.executeQuery();
+	    	        
+	    	        // 각 행을 | 구분자로 연결
+	    	        while (rs.next()) {
+	    	            int id = rs.getInt("id");
+	    	            String filename = rs.getString("filename");
+	    	            int version = rs.getInt("version");
+	    	            String author = rs.getString("author");
+	    	            String uploadDate = rs.getString("upload_date");
+	    	            long fileSize = rs.getLong("file_size");
+	    	            
+	    	            // 형식: id|filename|version|author|date|size
+	    	            result.append(id).append("|")
+	    	                  .append(filename).append("|")
+	    	                  .append(version).append("|")
+	    	                  .append(author).append("|")
+	    	                  .append(uploadDate).append("|")
+	    	                  .append(fileSize)
+	    	                  .append("\n");  // 각 문서는 줄바꿈으로 구분
+	    	        }
+	    	    }
+	    	    
+	    	    return result.toString();
+	    	}
+	    	    
+	      public  byte[] getDocumentContent(int id) throws SQLException {
+
+	    	 	String sql = "SELECT id, filename, version, author, upload_date, file_content, file_size FROM documents WHERE id = ?";
+	    	   
+	    	 	try(PreparedStatement pstmt = connection.prepareStatement(sql)){
+	    	 		
+	    	 		pstmt.setInt(1, id);
+	    	 		ResultSet rs = pstmt.executeQuery();
+	    	 		
+	    	 		if (rs.next()){
+	    	 			byte[] content = rs.getBytes("file_content");
+	    	 			return content;
+	    	 		}	else {
+	    	 			return null; 
+		    	 		}
+	    	 		}	
+		            
+					
+		} 
 	    	    
 	    	    
 	    
